@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Older Than Tic-Tac-Toe</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="manifest" href="manifest.json" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="header-row">
+      <h1>Older Than Tic-Tac-Toe</h1>
+      <button id="how-to-play" class="how-to-play" hidden>How to play</button>
+    </div>
+
+    <div class="picker-screen" id="picker-screen">
+      <p class="picker-intro">Three real games people played for thousands of years before tic-tac-toe existed. Same idea — three in a row — very different boards. Pass the device and play both sides.</p>
+      <div class="game-cards" id="game-cards"></div>
+    </div>
+
+    <div class="game-screen" id="game-screen" hidden>
+      <div class="status-row">
+        <div class="turn-indicator" id="turn-indicator"></div>
+        <div class="phase-indicator" id="phase-indicator"></div>
+      </div>
+      <p class="pass-message" id="pass-message"></p>
+
+      <div class="board-wrap">
+        <svg id="board" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <div class="win-banner" id="win-banner" hidden></div>
+
+      <div class="actions">
+        <button id="new-game">New game</button>
+        <button id="change-game">Change game</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tutorial-overlay" class="tutorial-overlay" hidden>
+    <div class="tutorial-panel">
+      <button id="tutorial-skip" class="tutorial-skip">Close</button>
+      <h2 id="tutorial-title">How to play</h2>
+      <p class="tutorial-origin" id="tutorial-origin"></p>
+      <p class="tutorial-text" id="tutorial-text"></p>
+      <button id="tutorial-close" class="tutorial-close">Got it</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,246 @@
+* { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #1b1b1f;
+  color: #eee;
+  margin: 0;
+  padding: 24px 16px 64px;
+}
+
+#app { max-width: 480px; margin: 0 auto; text-align: center; }
+
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+/* flex: 1 + text-align: center, not position: absolute for the button —
+   a long title (this one runs ~22 characters) plus an absolutely-positioned
+   button both fighting for the same space overlapped at 375px viewport
+   width. This reserves real layout space for the button so the title wraps
+   instead of overlapping it, however narrow the screen gets. */
+h1 { flex: 1; font-size: 18px; margin: 0; line-height: 1.3; text-align: center; }
+
+.how-to-play {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid #444;
+  color: #aac8ff;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.how-to-play[hidden] { display: none; }
+.how-to-play:hover { background: #24242b; }
+
+/* --- Game picker (home screen) --- */
+
+.picker-intro {
+  font-size: 14px;
+  color: #999;
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.game-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.game-card {
+  text-align: left;
+  background: #232329;
+  border: 1px solid #3a3a42;
+  border-radius: 10px;
+  padding: 14px 16px;
+  cursor: pointer;
+  color: #eee;
+  font-family: inherit;
+}
+
+.game-card:hover { background: #26262e; border-color: #4a8cff; }
+
+.game-card .game-name { font-size: 16px; font-weight: 700; margin: 0 0 2px; }
+.game-card .game-origin { font-size: 12px; color: #aac8ff; margin: 0 0 8px; }
+.game-card .game-blurb { font-size: 13px; color: #bbb; margin: 0; line-height: 1.45; }
+
+/* --- Active game screen --- */
+
+.game-screen[hidden] { display: none; }
+.picker-screen[hidden] { display: none; }
+
+.status-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.turn-indicator {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #444;
+}
+
+.turn-indicator.p1 { color: #7fb2ff; border-color: #4a8cff; background: rgba(74, 140, 255, 0.12); }
+.turn-indicator.p2 { color: #f0d878; border-color: #e8c547; background: rgba(232, 197, 71, 0.12); }
+
+.phase-indicator {
+  font-size: 12px;
+  color: #999;
+}
+
+.pass-message {
+  font-size: 12px;
+  color: #ff9d9d;
+  margin: -6px 0 12px;
+  min-height: 1em;
+}
+
+.board-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+#board {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  touch-action: manipulation;
+}
+
+.board-edge { stroke: #3a3a42; stroke-width: 3; }
+.board-edge.win-edge { stroke: #7ee2a0; stroke-width: 5; }
+
+.board-point {
+  fill: #232329;
+  stroke: #4a4a54;
+  stroke-width: 2;
+  cursor: pointer;
+}
+
+.board-point.legal-target { fill: #2a3a2f; stroke: #7ee2a0; stroke-width: 3; }
+.board-point.legal-target:hover { fill: #33463a; }
+
+.piece { pointer-events: none; }
+.piece.p1 { fill: #4a8cff; }
+.piece.p2 { fill: #e8c547; }
+.piece.selected { stroke: #fff; stroke-width: 3; }
+.piece.win { stroke: #7ee2a0; stroke-width: 3; }
+
+.point-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.actions button {
+  background: #333;
+  color: #eee;
+  border: 1px solid #555;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.actions button:hover { background: #444; }
+
+.win-banner {
+  background: #163a24;
+  border: 1px solid #2f7a4e;
+  color: #7ee2a0;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.win-banner[hidden] { display: none; }
+
+/* --- Tutorial / how-to-play overlay --- */
+
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.tutorial-overlay[hidden] { display: none; }
+
+.tutorial-panel {
+  background: #1e1e24;
+  border: 1px solid #3a3a42;
+  border-radius: 12px;
+  padding: 28px 24px 24px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  position: relative;
+}
+
+.tutorial-panel h2 { margin: 0 0 6px; font-size: 18px; }
+
+.tutorial-origin {
+  font-size: 12px;
+  color: #aac8ff;
+  margin: 0 0 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tutorial-text {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #eee;
+  margin: 0 0 20px;
+  text-align: left;
+}
+
+.tutorial-skip {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: none;
+  border: none;
+  color: #888;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tutorial-close {
+  background: #4a8cff;
+  color: #fff;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
