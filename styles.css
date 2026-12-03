@@ -140,6 +140,7 @@ h1 { flex: 1; font-size: 18px; margin: 0; line-height: 1.3; text-align: center; 
 .piece.p2 { fill: #e8c547; }
 .piece.selected { stroke: #fff; stroke-width: 3; }
 .piece.win { stroke: #7ee2a0; stroke-width: 3; }
+.piece.capturable { stroke: #ff6b6b; stroke-width: 3; }
 
 .point-hit {
   fill: transparent;

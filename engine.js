@@ -68,6 +68,59 @@ for (let i = 0; i < 8; i++) {
 // through — without them drawn, half the board's legal moves look illegal.
 const SHISIMA_RIM_EDGES = Array.from({ length: 8 }, (_, i) => [`P${i}`, `P${(i + 1) % 8}`]);
 
+// Dara: 5-column × 6-row grid (30 points), viewBox 0 0 300 350.
+// Columns x = 30,90,150,210,270 (pitch 60); rows y = 25,85,145,205,265,325 (pitch 60).
+function buildDaraPoints() {
+  const pts = [];
+  for (let r = 0; r < 6; r++)
+    for (let c = 0; c < 5; c++)
+      pts.push({ id: `R${r}C${c}`, x: 30 + c * 60, y: 25 + r * 60 });
+  return pts;
+}
+
+// All 3-consecutive-point segments (horizontal + vertical only — no diagonals in Dara).
+function buildDaraLines() {
+  const lines = [];
+  for (let r = 0; r < 6; r++)
+    for (let c = 0; c <= 2; c++)
+      lines.push([`R${r}C${c}`, `R${r}C${c + 1}`, `R${r}C${c + 2}`]);
+  for (let c = 0; c < 5; c++)
+    for (let r = 0; r <= 3; r++)
+      lines.push([`R${r}C${c}`, `R${r + 1}C${c}`, `R${r + 2}C${c}`]);
+  return lines;
+}
+
+function buildDaraRenderEdges() {
+  const edges = [];
+  for (let r = 0; r < 6; r++)
+    for (let c = 0; c < 4; c++)
+      edges.push([`R${r}C${c}`, `R${r}C${c + 1}`]);
+  for (let c = 0; c < 5; c++)
+    for (let r = 0; r < 5; r++)
+      edges.push([`R${r}C${c}`, `R${r + 1}C${c}`]);
+  return edges;
+}
+
+function buildDaraAdjacency() {
+  const adj = {};
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 5; c++) {
+      const id = `R${r}C${c}`;
+      adj[id] = [];
+      if (r > 0) adj[id].push(`R${r - 1}C${c}`);
+      if (r < 5) adj[id].push(`R${r + 1}C${c}`);
+      if (c > 0) adj[id].push(`R${r}C${c - 1}`);
+      if (c < 4) adj[id].push(`R${r}C${c + 1}`);
+    }
+  }
+  return adj;
+}
+
+const DARA_POINTS = buildDaraPoints();
+const DARA_LINES = buildDaraLines();
+const DARA_RENDER_EDGES = buildDaraRenderEdges();
+const DARA_ADJACENCY = buildDaraAdjacency();
+
 // --- Game definitions ------------------------------------------------------
 
 export const GAMES = {
@@ -99,6 +152,21 @@ export const GAMES = {
     movementMode: "anywhere", // classic ruleset: fly to any empty point, not just adjacent
     placementMode: "alternating",
   },
+  dara: {
+    id: "dara",
+    name: "Dara",
+    origin: "Nigeria",
+    blurb: "A West African game for two. Place 12 pieces each without making a row of three. Then slide and capture — form a row of three to remove an opponent's piece. Win by leaving them with fewer than three pieces.",
+    rules: "Each player has 12 pieces on a 5×6 board. Placement phase: take turns placing one piece — you cannot place where it would immediately form three of your pieces in a row. Movement phase: take turns sliding one piece to an adjacent (up/down/left/right) empty space. Each time you form a new row of three, remove one opponent piece (not one that is itself part of a row of three, unless all their pieces are). Win when your opponent has fewer than three pieces and can no longer form a row.",
+    piecesPerPlayer: 12,
+    viewBox: "0 0 300 350",
+    points: DARA_POINTS,
+    lines: DARA_LINES,
+    renderEdges: DARA_RENDER_EDGES,
+    adjacency: DARA_ADJACENCY,
+    movementMode: "adjacent",
+    placementMode: "dara",
+  },
   shisima: {
     id: "shisima",
     name: "Shisima",
@@ -124,7 +192,7 @@ export function createInitialState(gameId) {
   if (!game) throw new Error(`Unknown game "${gameId}"`);
   const owner = {};
   for (const p of game.points) owner[p.id] = null;
-  return {
+  const state = {
     gameId,
     owner,
     phase: game.placementMode === "shisima-arc" ? "setup" : "placement",
@@ -134,6 +202,8 @@ export function createInitialState(gameId) {
     winningLine: null,
     message: null,
   };
+  if (game.placementMode === "dara") state.lastCaptureLineKeys = { p1: null, p2: null };
+  return state;
 }
 
 function emptyPoints(state) {
@@ -260,4 +330,114 @@ export function applyShisimaSetup(state, startId) {
     state.currentPlayer = "p2";
   }
   return state;
+}
+
+// --- Dara engine -----------------------------------------------------------
+//
+// Dara differs from the other three games in two ways:
+// 1. Placement bans moves that would immediately form 3-in-a-row.
+// 2. Winning is by capture (opponent drops to <3 pieces), not by forming a line.
+//    Forming a 3-in-a-row triggers a "capture" phase where the current player
+//    removes one opponent piece; the same line cannot trigger a second capture
+//    without being broken and re-formed (tracked via lastCaptureLineKeys).
+
+function daraLineKey(line) {
+  return [...line].sort().join(",");
+}
+
+function countPieces(state, player) {
+  return Object.values(state.owner).filter((o) => o === player).length;
+}
+
+function finishDaraTurn(state, movedPlayer) {
+  const opponent = OTHER[movedPlayer];
+  if (countPieces(state, opponent) < 3) {
+    state.winner = movedPlayer;
+    state.winningLine = null;
+    state.phase = "gameover";
+    return state;
+  }
+  state.currentPlayer = opponent;
+  state.message = null;
+  if (!hasAnyLegalMove(state, opponent)) {
+    state.currentPlayer = movedPlayer;
+    state.message = `${opponent} has no legal moves — turn passes back.`;
+  }
+  return state;
+}
+
+function wouldCreateDaraLine(state, pointId, player) {
+  for (const line of DARA_LINES) {
+    if (line.includes(pointId) && line.every((id) => id === pointId || state.owner[id] === player))
+      return true;
+  }
+  return false;
+}
+
+export function legalDaraPlacementPoints(state) {
+  if (state.phase !== "placement") return [];
+  const player = state.currentPlayer;
+  return Object.keys(state.owner).filter(
+    (id) => state.owner[id] === null && !wouldCreateDaraLine(state, id, player)
+  );
+}
+
+export function applyDaraPlacement(state, pointId) {
+  if (!legalDaraPlacementPoints(state).includes(pointId))
+    throw new Error(`Illegal Dara placement at "${pointId}"`);
+  const game = GAMES.dara;
+  const player = state.currentPlayer;
+  state.owner[pointId] = player;
+  state.piecesPlaced[player] += 1;
+  state.currentPlayer = OTHER[player];
+  if (state.piecesPlaced.p1 === game.piecesPerPlayer && state.piecesPlaced.p2 === game.piecesPerPlayer)
+    state.phase = "movement";
+  return state;
+}
+
+export function legalDaraCaptureTargets(state) {
+  if (state.phase !== "capture") return [];
+  const opponent = OTHER[state.currentPlayer];
+  const inOpponentLine = new Set(
+    DARA_LINES.filter((line) => line.every((id) => state.owner[id] === opponent)).flat()
+  );
+  const opponentPieces = Object.keys(state.owner).filter((id) => state.owner[id] === opponent);
+  const freeTargets = opponentPieces.filter((id) => !inOpponentLine.has(id));
+  return freeTargets.length > 0 ? freeTargets : opponentPieces;
+}
+
+export function applyDaraMove(state, fromId, toId) {
+  if (!legalMoveTargets(state, fromId).includes(toId))
+    throw new Error(`Illegal Dara move ${fromId} -> ${toId}`);
+  const player = state.currentPlayer;
+  state.owner[toId] = player;
+  state.owner[fromId] = null;
+
+  const restrictedKey = state.lastCaptureLineKeys?.[player] ?? null;
+  const newLine = DARA_LINES.find(
+    (line) =>
+      line.includes(toId) &&
+      line.every((id) => state.owner[id] === player) &&
+      daraLineKey(line) !== restrictedKey
+  );
+
+  if (newLine) {
+    state.phase = "capture";
+    state.lastCaptureLineKeys[player] = daraLineKey(newLine);
+    state.message = "Three in a row! Remove one opponent piece.";
+    return state;
+  }
+
+  state.lastCaptureLineKeys[player] = null;
+  return finishDaraTurn(state, player);
+}
+
+export function applyDaraCapture(state, pointId) {
+  if (!legalDaraCaptureTargets(state).includes(pointId))
+    throw new Error(`Illegal Dara capture at "${pointId}"`);
+  const capturer = state.currentPlayer;
+  state.owner[pointId] = null;
+  state.phase = "movement";
+  state.message = null;
+  return finishDaraTurn(state, capturer);
 }

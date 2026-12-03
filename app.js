@@ -7,6 +7,11 @@ import {
   applyMove,
   shisimaStartOptions,
   applyShisimaSetup,
+  legalDaraPlacementPoints,
+  applyDaraPlacement,
+  legalDaraCaptureTargets,
+  applyDaraMove,
+  applyDaraCapture,
 } from "./engine.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -42,7 +47,11 @@ function pointById(game) {
 function computeLegalTargets() {
   if (!state || state.phase === "gameover") return [];
   if (state.phase === "setup") return shisimaStartOptions();
-  if (state.phase === "placement") return legalPlacementPoints(state);
+  if (state.phase === "placement") {
+    const game = GAMES[currentGameId];
+    return game.placementMode === "dara" ? legalDaraPlacementPoints(state) : legalPlacementPoints(state);
+  }
+  if (state.phase === "capture") return legalDaraCaptureTargets(state);
   if (state.phase === "movement") return selected ? legalMoveTargets(state, selected) : [];
   return [];
 }
@@ -83,6 +92,7 @@ function showPicker() {
 
 function renderBoard() {
   const game = GAMES[currentGameId];
+  boardEl.setAttribute("viewBox", game.viewBox ?? "0 0 300 300");
   const points = pointById(game);
   const legalTargets = computeLegalTargets();
   boardEl.innerHTML = "";
@@ -101,7 +111,7 @@ function renderBoard() {
   }
 
   for (const p of game.points) {
-    const isLegal = legalTargets.includes(p.id);
+    const isLegal = !state.owner[p.id] && legalTargets.includes(p.id);
     const dot = document.createElementNS(SVG_NS, "circle");
     dot.setAttribute("cx", p.x);
     dot.setAttribute("cy", p.y);
@@ -115,13 +125,17 @@ function renderBoard() {
     if (!owner) continue;
     const isSelected = selected === p.id;
     const isWinPiece = !!(state.winningLine && state.winningLine.includes(p.id));
+    const isCapturable = legalTargets.includes(p.id);
     const piece = document.createElementNS(SVG_NS, "circle");
     piece.setAttribute("cx", p.x);
     piece.setAttribute("cy", p.y);
     piece.setAttribute("r", 16);
     piece.setAttribute(
       "class",
-      `piece ${owner}` + (isSelected ? " selected" : "") + (isWinPiece ? " win" : "")
+      `piece ${owner}` +
+        (isSelected ? " selected" : "") +
+        (isWinPiece ? " win" : "") +
+        (isCapturable ? " capturable" : "")
     );
     boardEl.appendChild(piece);
   }
@@ -153,6 +167,8 @@ function render() {
     phaseIndicatorEl.textContent = "Tap a point to place your first arc of 3 pieces";
   } else if (state.phase === "placement") {
     phaseIndicatorEl.textContent = `Placing pieces (${state.piecesPlaced[state.currentPlayer]}/${game.piecesPerPlayer})`;
+  } else if (state.phase === "capture") {
+    phaseIndicatorEl.textContent = "Tap an opponent piece to remove it";
   } else if (state.phase === "movement") {
     phaseIndicatorEl.textContent = selected ? "Tap a highlighted point to move there" : "Tap one of your pieces to move it";
   } else {
@@ -163,7 +179,10 @@ function render() {
 
   if (state.phase === "gameover") {
     winBannerEl.hidden = false;
-    winBannerEl.textContent = `${PLAYER_LABEL[state.winner]} wins! Three in a row.`;
+    winBannerEl.textContent =
+      currentGameId === "dara"
+        ? `${PLAYER_LABEL[state.winner]} wins! Opponent has fewer than 3 pieces.`
+        : `${PLAYER_LABEL[state.winner]} wins! Three in a row.`;
   } else {
     winBannerEl.hidden = true;
   }
@@ -181,8 +200,25 @@ function handlePointClick(pointId) {
   }
 
   if (state.phase === "placement") {
-    if (legalPlacementPoints(state).includes(pointId)) {
-      applyPlacement(state, pointId);
+    const game = GAMES[currentGameId];
+    if (game.placementMode === "dara") {
+      if (legalDaraPlacementPoints(state).includes(pointId)) {
+        applyDaraPlacement(state, pointId);
+        render();
+      }
+    } else {
+      if (legalPlacementPoints(state).includes(pointId)) {
+        applyPlacement(state, pointId);
+        render();
+      }
+    }
+    return;
+  }
+
+  if (state.phase === "capture") {
+    if (legalDaraCaptureTargets(state).includes(pointId)) {
+      applyDaraCapture(state, pointId);
+      selected = null;
       render();
     }
     return;
@@ -208,7 +244,11 @@ function handlePointClick(pointId) {
       return;
     }
     if (legalMoveTargets(state, selected).includes(pointId)) {
-      applyMove(state, selected, pointId);
+      if (currentGameId === "dara") {
+        applyDaraMove(state, selected, pointId);
+      } else {
+        applyMove(state, selected, pointId);
+      }
       selected = null;
       render();
     }
